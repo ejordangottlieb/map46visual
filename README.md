@@ -1,6 +1,6 @@
 # MAP Visualization Dashboard (RFC 7597/7599)
 
-This document provides a conceptual, architectural framework of the **MAP (Mapping of Address and Port)** translation mechanics. It explains the relationship between provisioning prefixes, port allocation structures, and IPv4/IPv6 translation mappings without relying on specific default configuration values.
+This tool provides a conceptual, architectural framework of the **MAP (Mapping of Address and Port)** translation mechanics. It visualizes the relationship between provisioning prefixes, port allocation structures, and IPv4/IPv6 translation mappings. 
 
 ## 🎛 1. Architectural Components & Input Configurations
 
