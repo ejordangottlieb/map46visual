@@ -1,0 +1,1218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MAP Visualization Tool</title>
+    <!-- Replaced local css with Google Fonts for Roboto and Roboto Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: 'Roboto', sans-serif;
+            background: radial-gradient(circle at top, #1e293b 0%, #0f172a 100%);
+            color: #e2e8f0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 40px 20px;
+            overflow-x: hidden;
+        }
+        .editor-container {
+            background: rgba(30, 41, 59, 0.4);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-radius: 20px;
+            padding: 32px;
+            box-shadow: 0 30px 60px -15px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            min-width: 1000px;
+            width: fit-content;
+        }
+        .main-row {
+            display: flex;
+            align-items: center;
+            gap: 24px;
+            flex-wrap: nowrap;
+            width: 100%;
+        }
+        .section-title {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.3;
+            flex-shrink: 0;
+            min-width: 165px;
+        }
+        .section-title div {
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: #f8fafc;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.5);
+        }
+        .fields-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: nowrap;
+            flex-shrink: 0;
+        }
+        .stacked-fields {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .ipv6-wrapper, .ipv4-wrapper, .ratio-wrapper, .ea-bits-wrapper, .psid-wrapper, .psid-bits-wrapper {
+            display: flex;
+            align-items: center;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 10px 16px;
+            position: relative;
+            height: 60px;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            flex-shrink: 0;
+            box-shadow: inset 0 2px 6px rgba(0,0,0,0.3);
+        }
+        .ipv6-wrapper { min-width: 140px; width: 360px; gap: 8px; }
+        .ipv4-wrapper { min-width: 140px; width: 180px; gap: 8px; }
+        .ratio-wrapper { width: 336px; gap: 12px; justify-content: space-between; }
+        .ea-bits-wrapper { width: 260px; gap: 6px; justify-content: space-between; }
+        .psid-wrapper { width: 220px; gap: 6px; justify-content: space-between; }
+        .psid-bits-wrapper { width: 180px; gap: 6px; justify-content: space-between; }
+        
+        .ipv6-wrapper:hover, .ipv4-wrapper:hover, .ratio-wrapper:hover, .ea-bits-wrapper:hover, .psid-wrapper:hover, .psid-bits-wrapper:hover { 
+            border-color: rgba(99, 102, 241, 0.4); 
+            background: rgba(15, 23, 42, 0.8);
+        }
+        .ipv6-wrapper.active, .ipv4-wrapper.active { 
+            border-color: #6366f1; 
+            box-shadow: 0 0 15px rgba(99, 102, 241, 0.3), inset 0 2px 6px rgba(0,0,0,0.3); 
+        }
+        .ipv6-wrapper.editing, .ipv4-wrapper.editing, .ratio-wrapper.editing, .ea-bits-wrapper.editing, .psid-wrapper.editing { 
+            border-color: #38bdf8; 
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.3), inset 0 2px 6px rgba(0,0,0,0.3); 
+        }
+        
+        .ea-bits-display, .enduser-display, .interface-id-display {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: rgba(15, 23, 42, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 8px 12px;
+            height: 60px;
+            flex-shrink: 0;
+            text-align: center;
+            cursor: default;
+            user-select: none;
+            box-shadow: inset 0 2px 6px rgba(0,0,0,0.2);
+            transition: all 0.3s ease;
+        }
+        .ea-bits-display { width: 140px; }
+        .enduser-display { width: 190px; }
+        .interface-id-display { width: 150px; }
+        
+        .ea-bits-display:hover, .enduser-display:hover, .interface-id-display:hover { 
+            background: rgba(15, 23, 42, 0.8);
+            border-color: rgba(255,255,255,0.1); 
+        }
+        
+        .ea-bits-title, .enduser-title, .interface-id-text {
+            font-family: 'Roboto Mono', 'Courier New', monospace;
+            font-weight: 600;
+            color: #94a3b8;
+            line-height: 1.1;
+        }
+        .ea-bits-title { font-size: 1.1rem; }
+        .enduser-title { font-size: 0.95rem; }
+        .interface-id-text { font-size: 1rem; color: #cbd5e1; }
+        
+        .ea-bits-formula, .enduser-formula {
+            font-family: 'Roboto Mono', 'Courier New', monospace;
+            font-size: 0.75rem;
+            color: #38bdf8;
+            white-space: nowrap;
+            margin-top: 4px;
+            opacity: 0.9;
+        }
+
+        .prefix-input {
+            background: transparent;
+            border: none;
+            outline: none;
+            color: #38bdf8;
+            font-family: 'Roboto Mono', 'Courier New', monospace;
+            font-size: 1.25rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            min-width: 0;
+            user-select: text;
+            text-align: left;
+            flex: 1;
+            text-shadow: 0 0 10px rgba(56, 189, 248, 0.2);
+        }
+        .prefix-input:focus, .ratio-input:focus, .ea-bits-input:focus, .psid-input:focus { color: #bae6fd; text-shadow: 0 0 12px rgba(186, 230, 253, 0.4); }
+        .prefix-input::selection, .ratio-input::selection, .ea-bits-input::selection, .psid-input::selection { background: rgba(56, 189, 248, 0.3); color: #fff; }
+        
+        .ratio-label, .ea-bits-label {
+            font-family: 'Roboto Mono', 'Courier New', monospace;
+            font-weight: 600;
+            color: #94a3b8;
+            white-space: nowrap;
+            user-select: none;
+            flex-shrink: 0;
+        }
+        .ratio-label { font-size: 1.25rem; }
+        .ea-bits-label { font-size: 1.15rem; }
+        
+        .ratio-input, .ea-bits-input, .psid-input {
+            background: transparent;
+            border: none;
+            outline: none;
+            color: #38bdf8;
+            font-family: 'Roboto Mono', 'Courier New', monospace;
+            font-size: 1.15rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            min-width: 20px;
+            width: 100%;
+            flex: 1;
+            text-align: center;
+        }
+        
+        .slash-notation {
+            flex-shrink: 0;
+            font-family: 'Roboto Mono', 'Courier New', monospace;
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #f472b6;
+            white-space: nowrap;
+            user-select: none;
+            text-align: right;
+            min-width: 55px;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            text-shadow: 0 0 10px rgba(244, 114, 182, 0.3);
+        }
+        
+        .drag-handle {
+            position: absolute;
+            right: -4px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 10px;
+            height: 36px;
+            background: linear-gradient(180deg, #818cf8, #6366f1);
+            border-radius: 5px;
+            cursor: ew-resize;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 10;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.4), inset 0 1px 1px rgba(255,255,255,0.3);
+        }
+        .drag-handle:hover { 
+            transform: translateY(-50%) scaleX(1.4) scaleY(1.1); 
+            box-shadow: 0 0 15px rgba(99, 102, 241, 0.8), inset 0 1px 1px rgba(255,255,255,0.5); 
+            background: linear-gradient(180deg, #a5b4fc, #818cf8);
+        }
+        .drag-handle::before, .drag-handle::after {
+            content: ''; position: absolute; left: 50%; width: 2px; height: 12px; background: rgba(255,255,255,0.9); border-radius: 1px; transform: translateX(-50%);
+        }
+        .drag-handle::before { top: 6px; }
+        .drag-handle::after { bottom: 6px; }
+
+        .ratio-arrows {
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            flex-shrink: 0;
+        }
+        .ratio-arrows button {
+            background: rgba(30, 41, 59, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #cbd5e1;
+            cursor: pointer;
+            font-size: 0.65rem;
+            padding: 3px 0;
+            border-radius: 4px;
+            width: 22px;
+            line-height: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.15s;
+        }
+        .ratio-arrows button:hover { 
+            background: #38bdf8; 
+            color: #0f172a; 
+            border-color: #38bdf8;
+            box-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
+        }
+        .ratio-arrows button:active { transform: scale(0.95); }
+        .ratio-arrows button.disabled {
+            opacity: 0.2;
+            cursor: not-allowed;
+            background: transparent;
+            border-color: rgba(255, 255, 255, 0.05);
+            box-shadow: none;
+            color: #64748b;
+        }
+
+        .hint {
+            margin-top: 14px;
+            font-size: 0.8rem;
+            color: #64748b;
+            font-style: italic;
+            white-space: nowrap;
+            opacity: 0.8;
+            padding-left: 4px;
+        }
+        .section-set {
+            margin-bottom: 32px;
+            position: relative;
+        }
+        .section-set::after {
+            content: '';
+            position: absolute;
+            bottom: -16px;
+            left: 0;
+            width: 100%;
+            height: 1px;
+            background: linear-gradient(90deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0) 100%);
+        }
+        .section-set:last-child {
+            margin-bottom: 0;
+        }
+        .section-set:last-child::after {
+            display: none;
+        }
+        
+        .hello-display {
+            display: flex;
+            align-items: center;
+            justify-content: flex-start;
+            gap: 12px;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            border-radius: 16px;
+            padding: 16px 24px;
+            height: 64px;
+            width: fit-content;
+            font-family: 'Roboto Mono', 'Courier New', monospace;
+            font-weight: 600;
+            font-size: 1.5rem;
+            letter-spacing: 4px;
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.1), inset 0 2px 6px rgba(0,0,0,0.3);
+        }
+        .hello-label {
+            font-family: 'Roboto', sans-serif;
+            font-weight: 600;
+            color: #94a3b8;
+            font-size: 1.15rem;
+            letter-spacing: normal;
+            white-space: nowrap;
+        }
+        
+        .hello-segment {
+            padding: 4px 16px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: inset 0 1px 3px rgba(0,0,0,0.3);
+            text-shadow: 0 0 8px currentColor;
+            line-height: 1;
+        }
+        .segment-a { background: rgba(99, 102, 241, 0.2); border: 1px solid rgba(99, 102, 241, 0.4); color: #818cf8; }
+        .segment-k { background: rgba(244, 114, 182, 0.2); border: 1px solid rgba(244, 114, 182, 0.4); color: #f472b6; }
+        .segment-m { background: rgba(56, 189, 248, 0.2); border: 1px solid rgba(56, 189, 248, 0.4); color: #38bdf8; }
+
+        /* Standing rectangle for PSID Value */
+        .psid-val-display-rect {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            border-radius: 16px;
+            padding: 10px 20px;
+            height: 64px;
+            width: 240px;
+            justify-content: space-between;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.1), inset 0 2px 6px rgba(0,0,0,0.3);
+        }
+        .psid-val-display-rect:hover {
+            border-color: rgba(99, 102, 241, 0.4); 
+            background: rgba(15, 23, 42, 0.8);
+        }
+        .psid-val-display-rect.editing {
+            border-color: #38bdf8; 
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.3), inset 0 2px 6px rgba(0,0,0,0.3); 
+        }
+
+        .port-range-display {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            background: rgba(15, 23, 42, 0.6);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            border-radius: 16px;
+            padding: 18px 24px;
+            min-height: 64px;
+            height: auto;
+            width: 100%;
+            gap: 20px;
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.1), inset 0 2px 6px rgba(0,0,0,0.3);
+        }
+        .port-range-label {
+            font-family: 'Roboto', sans-serif;
+            font-weight: 600;
+            color: #94a3b8;
+            font-size: 1.15rem;
+            white-space: nowrap;
+            padding-top: 2px;
+        }
+        .port-range-value {
+            font-family: 'Roboto Mono', 'Courier New', monospace;
+            font-weight: 700;
+            color: #38bdf8;
+            font-size: 1.15rem;
+            text-shadow: 0 0 10px rgba(56, 189, 248, 0.3);
+            letter-spacing: 0.5px;
+            text-align: left;
+            white-space: normal;
+            line-height: 1.6;
+            flex: 1;
+        }
+        .port-token {
+            white-space: nowrap;
+            display: inline-block;
+        }
+
+        .app-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            width: 100%;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-wrapper">
+        <div class="editor-container">
+            <!-- First Set: IPv6 -->
+            <div class="section-set">
+                <div class="main-row">
+                    <div class="section-title">
+                        <div>IPv6 Mapping Rule</div>
+                        <div>Components</div>
+                    </div>
+                    <div class="fields-row">
+                        <div class="ipv6-wrapper" id="ipv6Wrapper1">
+                            <input type="text" class="prefix-input" id="prefixInput1" spellcheck="false" autocomplete="off" />
+                            <div class="slash-notation" id="slashNotation1">/32</div>
+                            <div class="drag-handle" id="dragHandle1"></div>
+                        </div>
+                        <div class="ea-bits-display" id="eaBitsDisplay">
+                            <div class="ea-bits-title">EA-bits</div>
+                            <div class="ea-bits-formula" id="eaBitsFormula"></div>
+                        </div>
+                        <div class="enduser-display" id="enduserDisplay">
+                            <div class="enduser-title">Enduser Prefix Length</div>
+                            <div class="enduser-formula" id="enduserFormula"></div>
+                        </div>
+                        <div class="interface-id-display">
+                            <div class="interface-id-text">Interface ID (64)</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="hint">← Drag right edge of prefix to adjust length. Edit text freely. Press Enter to normalize. →</div>
+            </div>
+
+            <!-- Second Set: IPv4 -->
+            <div class="section-set">
+                <div class="main-row">
+                    <div class="section-title">
+                        <div>Rule IPv4 Prefix</div>
+                    </div>
+                    <div class="fields-row">
+                        <div class="ipv4-wrapper" id="ipv4Wrapper2">
+                            <input type="text" class="prefix-input" id="ipv4Input2" spellcheck="false" autocomplete="off" />
+                            <div class="slash-notation" id="ipv4Slash2">/24</div>
+                            <div class="drag-handle" id="ipv4Handle2"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="hint">← Drag test right edge of prefix to adjust length. Edit text freely. Press Enter to normalize. →</div>
+            </div>
+
+            <!-- Third Set: Port Allocation Values -->
+            <div class="section-set">
+                <div class="main-row" style="align-items: flex-start;">
+                    <div class="section-title" style="height: 60px; justify-content: center;">
+                        <div>Port Allocation</div>
+                        <div>Values</div>
+                    </div>
+                    <div class="stacked-fields">
+                        <div class="fields-row">
+                            <div class="ratio-wrapper">
+                                <span class="ratio-label">Sharing Ratio:</span>
+                                <input type="text" class="ratio-input" id="ratioInput" value="16" spellcheck="false" autocomplete="off" />
+                                <div class="ratio-arrows">
+                                    <button id="ratioUp" title="Increase">▲</button>
+                                    <button id="ratioDown" title="Decrease">▼</button>
+                                </div>
+                            </div>
+                            <div class="ea-bits-wrapper">
+                                <span class="ea-bits-label">EA-bits Length:</span>
+                                <input type="text" class="ea-bits-input" id="eaBitsInput" value="12" spellcheck="false" autocomplete="off" />
+                            </div>
+                            <div class="psid-bits-wrapper">
+                                <span class="ea-bits-label">PSID bits:</span>
+                                <div class="ea-bits-input" id="psidBitsValue" style="cursor: default; line-height: 1.5;"></div>
+                            </div>
+                        </div>
+                        <div class="fields-row">
+                            <div class="psid-wrapper">
+                                <span class="ratio-label">PSID Offset:</span>
+                                <input type="text" class="psid-input" id="psidInput" value="6" spellcheck="false" autocomplete="off" />
+                                <div class="ratio-arrows">
+                                    <button id="psidUp" title="Increase">▲</button>
+                                    <button id="psidDown" title="Decrease">▼</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="editor-container" style="margin-top: 24px; display: flex; flex-direction: column; gap: 16px; align-items: flex-start;">
+            <!-- Number of Port Ranges & Ports per Range Row (Moved to the top) -->
+            <div class="port-range-display" id="portStatsDisplay" style="align-items: center;">
+                <div style="display: flex; align-items: center; gap: 12px; flex: 1;">
+                    <span class="port-range-label">Number of Port Ranges:</span>
+                    <span class="port-range-value" id="numPortRangesValue" style="flex: 0 0 auto;">-</span>
+                    
+                    <!-- Premium Column Separator -->
+                    <div style="width: 1px; height: 24px; background: rgba(255,255,255,0.1); margin: 0 12px;"></div>
+                    
+                    <span class="port-range-label">Ports per Range:</span>
+                    <span class="port-range-value" id="portsPerRangeValue" style="color: #f472b6; text-shadow: 0 0 10px rgba(244, 114, 182, 0.3); flex: 0 0 auto;">-</span>
+                    
+                    <!-- Premium Column Separator -->
+                    <div style="width: 1px; height: 24px; background: rgba(255,255,255,0.1); margin: 0 12px;"></div>
+                    
+                    <span class="port-range-label">Total MAP Users Supported:</span>
+                    <span class="port-range-value" id="totalMapUsersValue" style="color: #38bdf8; text-shadow: 0 0 10px rgba(56, 189, 248, 0.3); flex: 0 0 auto;">-</span>
+                </div>
+            </div>
+
+            <!-- Port-Restricted Port Fields Visualizer Block (Moved below the stats) -->
+            <div style="display: flex; gap: 16px; align-items: center; flex-wrap: nowrap; width: 100%;">
+                <div class="hello-display">
+                    <span class="hello-label">Port-Restricted Port Fields:</span>
+                    <div id="helloDisplay" style="display: flex; gap: 12px; align-items: center;">
+                        <!-- String populated via JS -->
+                    </div>
+                </div>
+                <!-- PSID Value standalone rectangle container -->
+                <div class="psid-val-display-rect" id="psidValWrapper">
+                    <span class="ratio-label" style="font-size: 1.15rem;">PSID Value:</span>
+                    <input type="text" class="psid-input" id="psidValInput" value="0" spellcheck="false" autocomplete="off" />
+                    <div class="ratio-arrows">
+                        <button id="psidValUp" title="Increase">▲</button>
+                        <button id="psidValDown" title="Decrease">▼</button>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="port-range-display" id="portRangeDisplay">
+                <span class="port-range-label">Assigned Port Range(s):</span>
+                <span class="port-range-value" id="portRangeValue">0-4095</span>
+            </div>
+
+            <!-- MAP IPv6 & IPv4 Address Panel -->
+            <div class="port-range-display" id="mapIpv6Display" style="align-items: center;">
+                <div style="display: flex; align-items: center; gap: 12px; flex: 1;">
+                    <span class="port-range-label">MAP IPv6 address:</span>
+                    <span class="port-range-value" id="mapIpv6Value" style="flex: 0 0 auto;">-</span>
+                    
+                    <!-- Premium Column Separator -->
+                    <div style="width: 1px; height: 24px; background: rgba(255,255,255,0.1); margin: 0 12px;"></div>
+                    
+                    <span class="port-range-label">IPv4 Address:</span>
+                    <span class="port-range-value" id="assignedIpv4Value" style="color: #f472b6; text-shadow: 0 0 10px rgba(244, 114, 182, 0.3); flex: 0 0 auto;">-</span>
+                </div>
+                
+                <div style="display: flex; align-items: center; gap: 12px; flex-shrink: 0;">
+                    <span id="subnetIdLabel" style="font-size: 0.85rem; color: #64748b; font-family: 'Roboto Mono', monospace; white-space: nowrap;">Enduser Prefix: 0 of 0</span>
+                    <div class="ratio-arrows">
+                        <button id="mapIpv6Up" title="Next Enduser Prefix">▲</button>
+                        <button id="mapIpv6Down" title="Previous Enduser Prefix">▼</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const MIN_IPV6_PREFIX = 0, MAX_IPV6_PREFIX = 128;
+        const MIN_IPV4_PREFIX = 0, MAX_IPV4_PREFIX = 32;
+
+        // Global State variables to synchronize calculation models across IIFEs and DOM changes
+        let globStoredHex = 0n;
+        let globPrefixLenIPv6 = 32;
+        let globStoredIP = 0xC0000200;
+        let globPrefixLenIPv4 = 24;
+        let globIpv4SuffixVal = 0;
+
+        // Global mask helper
+        const maskHex = (val, len) => len >= 128 ? val & ((1n<<128n)-1n) : len <= 0 ? 0n : val & (((1n<<128n)-1n) ^ ((1n<<(128n-BigInt(len)))-1n));
+
+        // IPv4 Mask Helper
+        const maskIPv4 = (ip, len) => {
+            if(len >= 32) return ip;
+            if(len <= 0) return 0;
+            return ip & ((0xFFFFFFFF << (32 - len)) >>> 0);
+        };
+
+        // RFC 5952 Zero-Compressing IPv6 Formatter
+        function formatIPv6Address(bigintVal) {
+            let hex = bigintVal.toString(16).padStart(32, '0');
+            let groups = [];
+            for (let i = 0; i < 32; i += 4) {
+                groups.push(parseInt(hex.substring(i, i + 4), 16).toString(16));
+            }
+            // Compress consecutive zeros
+            let maxZeroStart = -1, maxZeroLen = 0;
+            let currentZeroStart = -1, currentZeroLen = 0;
+            for (let i = 0; i < 8; i++) {
+                if (groups[i] === '0') {
+                    if (currentZeroStart === -1) {
+                        currentZeroStart = i;
+                        currentZeroLen = 1;
+                    } else {
+                        currentZeroLen++;
+                    }
+                    if (currentZeroLen > maxZeroLen) {
+                        maxZeroLen = currentZeroLen;
+                        maxZeroStart = currentZeroStart;
+                    }
+                } else {
+                    currentZeroStart = -1;
+                    currentZeroLen = 0;
+                }
+            }
+            if (maxZeroLen > 1) {
+                let left = groups.slice(0, maxZeroStart).join(':');
+                let right = groups.slice(maxZeroStart + maxZeroLen).join(':');
+                return left + '::' + right;
+            }
+            return groups.join(':');
+        }
+
+        // Calculate and update all dependent values
+        window.updateCalculations = function() {
+            const ipv4Prefix = globPrefixLenIPv4;
+            const ipv6Prefix = globPrefixLenIPv6;
+            const ratioStr = document.getElementById('ratioInput')?.value || '16';
+            const ratio = parseInt(ratioStr, 10);
+            
+            const subResult = 32 - ipv4Prefix;
+            let eaBits = Math.round(subResult + Math.log2(ratio));
+            
+            const maxEA = 64 - ipv6Prefix;
+            if (eaBits > maxEA) eaBits = maxEA;
+            
+            const eaBitsInput = document.getElementById('eaBitsInput');
+            if (eaBitsInput) eaBitsInput.value = eaBits;
+
+            const formulaEl = document.getElementById('eaBitsFormula');
+            if (formulaEl) {
+                formulaEl.textContent = `${eaBits} = ${subResult} + ${eaBits - subResult}`;
+            }
+
+            const enduserPrefix = 64 - ipv6Prefix - eaBits;
+            const enduserEl = document.getElementById('enduserFormula');
+            if (enduserEl) {
+                enduserEl.textContent = `(${enduserPrefix})`;
+            }
+
+            // PSID Constraint Logic
+            const portSetBits = eaBits - subResult;
+            
+            const psidBitsValueEl = document.getElementById('psidBitsValue');
+            if (psidBitsValueEl) {
+                psidBitsValueEl.textContent = portSetBits;
+            }
+
+            const psidInput = document.getElementById('psidInput');
+            const upBtn = document.getElementById('psidUp');
+            const downBtn = document.getElementById('psidDown');
+
+            const psidValInput = document.getElementById('psidValInput');
+            const psidValUpBtn = document.getElementById('psidValUp');
+            const psidValDownBtn = document.getElementById('psidValDown');
+
+            if (psidInput) {
+                const prevValue = psidInput.value;
+                const maxPsidOffset = Math.max(0, 16 - portSetBits);
+
+                if (portSetBits === 0) {
+                    // If portSetBits is 0, PSID offset is blank and disabled
+                    psidInput.value = '';
+                    upBtn.classList.add('disabled');
+                    upBtn.style.pointerEvents = 'none';
+                    downBtn.classList.add('disabled');
+                    downBtn.style.pointerEvents = 'none';
+                } else {
+                    let val = parseInt(prevValue, 10);
+                    
+                    // If it was blank or invalid, reset to 6
+                    if (prevValue === '' || isNaN(val)) {
+                        val = 6;
+                    }
+                    
+                    // Clamp to max allowed by formula: 16 - (eaBits - subResult)
+                    if (val > maxPsidOffset) {
+                        val = maxPsidOffset;
+                    }
+                    // Ensure min is 0
+                    if (val < 0) val = 0;
+
+                    psidInput.value = val;
+
+                    // Update buttons state
+                    if (val >= maxPsidOffset) {
+                        upBtn.classList.add('disabled');
+                        upBtn.style.pointerEvents = 'none';
+                    } else {
+                        upBtn.classList.remove('disabled');
+                        upBtn.style.pointerEvents = 'auto';
+                    }
+                    if (val <= 0) {
+                        downBtn.classList.add('disabled');
+                        downBtn.style.pointerEvents = 'none';
+                    } else {
+                        downBtn.classList.remove('disabled');
+                        downBtn.style.pointerEvents = 'auto';
+                    }
+                }
+            }
+
+            // Dynamic PSID Value Constraints
+            if (psidValInput) {
+                if (portSetBits === 0) {
+                    psidValInput.value = '0';
+                    psidValUpBtn.classList.add('disabled');
+                    psidValUpBtn.style.pointerEvents = 'none';
+                    psidValDownBtn.classList.add('disabled');
+                    psidValDownBtn.style.pointerEvents = 'none';
+                } else {
+                    let maxPsidVal = Math.pow(2, portSetBits) - 1;
+                    let val = parseInt(psidValInput.value, 10);
+                    if (isNaN(val) || psidValInput.value === '') {
+                        val = 0;
+                    }
+                    if (val > maxPsidVal) {
+                        val = maxPsidVal;
+                    }
+                    if (val < 0) {
+                        val = 0;
+                    }
+                    psidValInput.value = val;
+
+                    // Enable/disable buttons based on boundaries
+                    if (val >= maxPsidVal) {
+                        psidValUpBtn.classList.add('disabled');
+                        psidValUpBtn.style.pointerEvents = 'none';
+                    } else {
+                        psidValUpBtn.classList.remove('disabled');
+                        psidValUpBtn.style.pointerEvents = 'auto';
+                    }
+
+                    if (val <= 0) {
+                        psidValDownBtn.classList.add('disabled');
+                        psidValDownBtn.style.pointerEvents = 'none';
+                    } else {
+                        psidValDownBtn.classList.remove('disabled');
+                        psidValDownBtn.style.pointerEvents = 'auto';
+                    }
+                }
+            }
+
+            // Capture latest variables
+            const finalPsidVal = parseInt(psidValInput?.value || '0', 10);
+            const finalPsidOffset = parseInt(psidInput?.value || '0', 10);
+            const remainingM = Math.max(0, 16 - finalPsidOffset - portSetBits);
+            
+            // Dynamic String Visualization (a, binary k-replacement, m)
+            const helloDisplayEl = document.getElementById('helloDisplay');
+            if (helloDisplayEl) {
+                let html = '';
+                if (finalPsidOffset > 0) {
+                    html += `<div class="hello-segment segment-a" title="PSID Offset(a bits): ${finalPsidOffset} bits">${'a'.repeat(finalPsidOffset)}</div>`;
+                }
+                if (portSetBits > 0) {
+                    // Convert finalPsidVal to binary, pad with leading zeros to match portSetBits length
+                    const psidBinary = finalPsidVal.toString(2).padStart(portSetBits, '0');
+                    html += `<div class="hello-segment segment-k" title="PSID Value(k bits): ${finalPsidVal} (bin: ${psidBinary})">${psidBinary}</div>`;
+                }
+                if (remainingM > 0) {
+                    html += `<div class="hello-segment segment-m" title="Contiguous Ports(m bits): ${remainingM} bits">${'m'.repeat(remainingM)}</div>`;
+                }
+                helloDisplayEl.innerHTML = html;
+            }
+
+            // Assigned Port Range Calculation
+            const a = finalPsidOffset;
+            const k = portSetBits;
+            const m = remainingM;
+
+            let ranges = [];
+            const yStart = (a > 0) ? 1 : 0;
+            const yEnd = Math.pow(2, a);
+
+            for (let y = yStart; y < yEnd; y++) {
+                const start = (y << (16 - a)) + (finalPsidVal << m);
+                const end = start + Math.pow(2, m) - 1;
+                if (start <= 65535) {
+                    ranges.push(`${start}-${Math.min(65535, end)}`);
+                }
+            }
+
+            const portRangeValueEl = document.getElementById('portRangeValue');
+            if (portRangeValueEl) {
+                if (ranges.length === 0) {
+                    portRangeValueEl.textContent = "None";
+                } else {
+                    // Wrap each individual range in a .port-token span to prevent internal breaks
+                    portRangeValueEl.innerHTML = ranges.map(r => `<span class="port-token">${r}</span>`).join(', ');
+                }
+            }
+
+            // === Update Number of Port Ranges and Ports per Range Stats ===
+            const numPortRangesValueEl = document.getElementById('numPortRangesValue');
+            if (numPortRangesValueEl) {
+                numPortRangesValueEl.textContent = ranges.length;
+            }
+
+            const portsPerRangeValueEl = document.getElementById('portsPerRangeValue');
+            if (portsPerRangeValueEl) {
+                portsPerRangeValueEl.textContent = Math.pow(2, m);
+            }
+
+            // === Update Total MAP Users Supported ===
+            const totalMapUsersValueEl = document.getElementById('totalMapUsersValue');
+            if (totalMapUsersValueEl) {
+                const totalUsers = Math.pow(2, eaBits);
+                totalMapUsersValueEl.textContent = totalUsers.toLocaleString();
+            }
+
+            // === Customer Prefix & MAP IPv6/IPv4 Calculation ===
+            const suffixBits = 32 - ipv4Prefix;
+            let maxSuffixVal = 0;
+            if (suffixBits > 0) {
+                maxSuffixVal = (1 << suffixBits) - 1;
+            }
+
+            // Auto-clamp active Suffix ID
+            if (globIpv4SuffixVal === undefined || globIpv4SuffixVal === null) {
+                globIpv4SuffixVal = 0;
+            }
+            if (globIpv4SuffixVal > maxSuffixVal) {
+                globIpv4SuffixVal = maxSuffixVal;
+            }
+            if (globIpv4SuffixVal < 0) {
+                globIpv4SuffixVal = 0;
+            }
+
+            // Enduser Prefix label UI updates
+            const subnetIdLabelEl = document.getElementById('subnetIdLabel');
+            if (subnetIdLabelEl) {
+                subnetIdLabelEl.textContent = `Enduser Prefix: ${globIpv4SuffixVal} of ${maxSuffixVal}`;
+            }
+
+            // Enable/disable mapIpv6 up and down arrow control buttons
+            const mapIpv6UpBtn = document.getElementById('mapIpv6Up');
+            const mapIpv6DownBtn = document.getElementById('mapIpv6Down');
+            if (mapIpv6UpBtn && mapIpv6DownBtn) {
+                if (globIpv4SuffixVal >= maxSuffixVal) {
+                    mapIpv6UpBtn.classList.add('disabled');
+                    mapIpv6UpBtn.style.pointerEvents = 'none';
+                } else {
+                    mapIpv6UpBtn.classList.remove('disabled');
+                    mapIpv6UpBtn.style.pointerEvents = 'auto';
+                }
+                if (globIpv4SuffixVal <= 0) {
+                    mapIpv6DownBtn.classList.add('disabled');
+                    mapIpv6DownBtn.style.pointerEvents = 'none';
+                } else {
+                    mapIpv6DownBtn.classList.remove('disabled');
+                    mapIpv6DownBtn.style.pointerEvents = 'auto';
+                }
+            }
+
+            // Build MAP IPv6 Address BigInt Model (Rule IPv6 Prefix + EA-bits + Subnet + RFC7597 IID)
+            const ruleIPv6Masked = maskHex(globStoredHex, ipv6Prefix);
+            
+            // Build assigned IPv4 address by overriding suffix bits with active incremented suffix
+            const ruleIPv4Masked = maskIPv4(globStoredIP, ipv4Prefix);
+            const assignedIPv4Val = (ruleIPv4Masked | globIpv4SuffixVal) >>> 0;
+
+            const assignedIPv4Str = [
+                (assignedIPv4Val >>> 24) & 0xFF,
+                (assignedIPv4Val >>> 16) & 0xFF,
+                (assignedIPv4Val >>> 8) & 0xFF,
+                assignedIPv4Val & 0xFF
+            ].join('.');
+
+            const assignedIpv4ValueEl = document.getElementById('assignedIpv4Value');
+            if (assignedIpv4ValueEl) {
+                assignedIpv4ValueEl.textContent = assignedIPv4Str;
+            }
+
+            // Assemble EA-bits Value
+            const eaBitsVal = (globIpv4SuffixVal << portSetBits) | finalPsidVal;
+            const eaBitsBig = BigInt(eaBitsVal) << BigInt(128 - ipv6Prefix - eaBits);
+
+            const subnetBig = 0n; // Locked to 0 for the first prefix of the Enduser Prefix
+
+            // RFC 7597 Section 6: Interface Identifier Assembly
+            // Format: 16 bits of 0x0000, 32 bits of IPv4 address, and 16 bits of PSID (left-padded with zeros)
+            // Left-padded with zeros means the PSID occupies the least-significant 16 bits of the 64-bit IID (no shift required).
+            const iidBig = (BigInt(assignedIPv4Val) << 16n) | BigInt(finalPsidVal);
+
+            const fullIPv6Big = ruleIPv6Masked | eaBitsBig | subnetBig | iidBig;
+
+            const mapIpv6ValueEl = document.getElementById('mapIpv6Value');
+            if (mapIpv6ValueEl) {
+                mapIpv6ValueEl.textContent = formatIPv6Address(fullIPv6Big);
+            }
+
+            // Sharing Ratio buttons
+            const nextRatio = ratio * 2;
+            const nextEABits = Math.round(subResult + Math.log2(nextRatio));
+            const ratioUpBtn = document.getElementById('ratioUp');
+            const ratioDownBtn = document.getElementById('ratioDown');
+            
+            if (nextEABits > maxEA || nextRatio > 65536) {
+                ratioUpBtn.classList.add('disabled');
+                ratioUpBtn.style.pointerEvents = 'none';
+            } else {
+                ratioUpBtn.classList.remove('disabled');
+                ratioUpBtn.style.pointerEvents = 'auto';
+            }
+            if (ratio <= 1) {
+                ratioDownBtn.classList.add('disabled');
+                ratioDownBtn.style.pointerEvents = 'none';
+            } else {
+                ratioDownBtn.classList.remove('disabled');
+                ratioDownBtn.style.pointerEvents = 'auto';
+            }
+        };
+
+        // === IPv6 Editor ===
+        (function initIPv6Editor(suffix) {
+            const wrapper = document.getElementById(`ipv6Wrapper${suffix}`);
+            const input = document.getElementById(`prefixInput${suffix}`);
+            const slash = document.getElementById(`slashNotation${suffix}`);
+            const handle = document.getElementById(`dragHandle${suffix}`);
+
+            let isDragging = false, startX = 0, startLen = 32;
+
+            const parseHex = s => BigInt('0x' + s.replace(/[^0-9a-fA-F]/g, '').substring(0, 32).padEnd(32, '0'));
+            const formatHex = (val, len) => {
+                let h = val.toString(16).padStart(32, '0'), chunks = [];
+                for (let i = 0; i < 32; i += 4) chunks.push(h.substring(i, i + 4));
+                return chunks.slice(0, Math.ceil(len / 16)).join(':');
+            };
+            const round4 = l => Math.floor(l / 4) * 4;
+
+            const getMaxIPv6Prefix = () => {
+                const ipv4Prefix = parseInt(document.getElementById('ipv4Slash2')?.textContent.replace('/', '') || '24');
+                const ratio = parseInt(document.getElementById('ratioInput')?.value || '16');
+                const eaBits = Math.round((32 - ipv4Prefix) + Math.log2(ratio));
+                return 64 - eaBits; 
+            };
+
+            const applyConstraint = () => {
+                const maxPrefix = getMaxIPv6Prefix();
+                if (globPrefixLenIPv6 > maxPrefix) globPrefixLenIPv6 = maxPrefix;
+                if (globPrefixLenIPv6 < MIN_IPV6_PREFIX) globPrefixLenIPv6 = MIN_IPV6_PREFIX;
+            };
+
+            const updateWidth = () => wrapper.style.width = `${Math.max(140, Math.min(800, 140 + (globPrefixLenIPv6 * 3.5)))}px`;
+            const applyFormat = () => input.value = formatHex(maskHex(globStoredHex, round4(globPrefixLenIPv6)), globPrefixLenIPv6);
+
+            const startDrag = e => { e.preventDefault(); isDragging=true; startX=e.clientX; startLen=globPrefixLenIPv6; wrapper.classList.add('active'); wrapper.classList.remove('editing'); input.blur(); applyFormat(); document.addEventListener('mousemove', onDrag); document.addEventListener('mouseup', onEnd); };
+            const startTouch = e => { e.preventDefault(); isDragging=true; startX=e.touches[0].clientX; startLen=globPrefixLenIPv6; wrapper.classList.add('active'); wrapper.classList.remove('editing'); input.blur(); applyFormat(); document.addEventListener('touchmove', onTouchDrag, {passive:false}); document.addEventListener('touchend', onTouchEnd); };
+            const onDrag = e => { if(!isDragging)return; globPrefixLenIPv6=Math.max(MIN_IPV6_PREFIX, Math.min(MAX_IPV6_PREFIX, startLen+Math.round((e.clientX-startX)/2))); applyConstraint(); slash.textContent=`/${globPrefixLenIPv6}`; applyFormat(); updateWidth(); window.updateCalculations(); };
+            const onTouchDrag = e => { if(!isDragging)return; e.preventDefault(); globPrefixLenIPv6=Math.max(MIN_IPV6_PREFIX, Math.min(MAX_IPV6_PREFIX, startLen+Math.round((e.touches[0].clientX-startX)/2))); applyConstraint(); slash.textContent=`/${globPrefixLenIPv6}`; applyFormat(); updateWidth(); window.updateCalculations(); };
+            const onEnd = () => { isDragging=false; wrapper.classList.remove('active'); document.removeEventListener('mousemove', onDrag); document.removeEventListener('mouseup', onEnd); };
+            const onTouchEnd = () => { isDragging=false; wrapper.classList.remove('active'); document.removeEventListener('touchmove', onTouchDrag); document.removeEventListener('touchend', onTouchEnd); };
+
+            globStoredHex = parseHex('2001:db8:0:0'); globPrefixLenIPv6 = 32; applyConstraint(); input.value = '2001:db8:0:0'; slash.textContent = '/32'; updateWidth();
+            handle.addEventListener('mousedown', startDrag); handle.addEventListener('touchstart', startTouch, {passive:false});
+            input.addEventListener('input', () => { globStoredHex = parseHex(input.value); window.updateCalculations(); });
+            input.addEventListener('blur', function() { const c = this.value.replace(/[^0-9a-fA-F]/g,''); globStoredHex = c.length ? parseHex(c) : 0n; applyConstraint(); applyFormat(); wrapper.classList.remove('editing'); window.updateCalculations(); });
+            input.addEventListener('keydown', e => { if(e.key==='Enter'){e.preventDefault(); input.blur();} });
+            input.addEventListener('focus', () => wrapper.classList.add('editing'));
+        })(1);
+
+        // === IPv4 Editor ===
+        (function initIPv4Editor() {
+            const wrapper = document.getElementById('ipv4Wrapper2');
+            const input = document.getElementById('ipv4Input2');
+            const slash = document.getElementById('ipv4Slash2');
+            const handle = document.getElementById('ipv4Handle2');
+
+            let isDragging = false, startX = 0, startLen = 24;
+
+            const parseIPv4 = str => {
+                const parts = str.split('.').map(Number);
+                let ip = 0;
+                for(let i=0; i<4; i++) { 
+                    const o = (parts[i]>=0 && parts[i]<=255) ? parts[i] : 0; 
+                    ip = (ip<<8) | o; 
+                }
+                return ip >>> 0;
+            };
+
+            const updateWidth = () => wrapper.style.width = `${Math.max(140, Math.min(350, 140 + (globPrefixLenIPv4 * 4)))}px`;
+            
+            const applyFormat = () => {
+                const maskedIP = maskIPv4(globStoredIP, globPrefixLenIPv4);
+                let octets = [], temp = maskedIP >>> 0;
+                for(let i=0; i<4; i++) { octets.unshift(temp & 0xFF); temp >>>= 8; }
+                
+                const pad = 32;
+                const gap = 8;
+                const slashW = slash.offsetWidth || 40;
+                const availW = Math.max(30, wrapper.offsetWidth - pad - gap - slashW);
+                const charW = 12;
+                
+                let display = [...octets];
+                while (display.length > 1 && (display.join('.').length * charW) > availW && display[display.length-1] === 0) {
+                    display.pop();
+                }
+                
+                input.value = display.join('.');
+            };
+
+            const getMinValidIpv4 = () => {
+                const ipv6Prefix = parseInt(document.getElementById('slashNotation1')?.textContent.replace('/', '') || '32');
+                const ratio = parseInt(document.getElementById('ratioInput')?.value || '16');
+                return Math.ceil(ipv6Prefix + Math.log2(ratio) - 32);
+            };
+
+            const updateDisplay = () => { 
+                globPrefixLenIPv4 = Math.max(MIN_IPV4_PREFIX, Math.max(getMinValidIpv4(), globPrefixLenIPv4));
+                globIpv4SuffixVal = 0; // Reset active suffix on base prefix length changes
+                applyFormat(); 
+                updateWidth(); 
+                slash.textContent=`/${globPrefixLenIPv4}`; 
+                window.updateCalculations(); 
+            };
+
+            const startDrag = e => { 
+                e.preventDefault(); isDragging=true; startX=e.clientX; startLen=globPrefixLenIPv4; 
+                wrapper.classList.add('active'); wrapper.classList.remove('editing'); input.blur(); 
+                updateDisplay(); document.addEventListener('mousemove', onDrag); document.addEventListener('mouseup', onEnd); 
+            };
+            const startTouch = e => { 
+                e.preventDefault(); isDragging=true; startX=e.touches[0].clientX; startLen=globPrefixLenIPv4; 
+                wrapper.classList.add('active'); wrapper.classList.remove('editing'); input.blur(); 
+                updateDisplay(); document.addEventListener('touchmove', onTouchDrag, {passive:false}); document.addEventListener('touchend', onTouchEnd); 
+            };
+            const onDrag = e => { 
+                if(!isDragging)return; globPrefixLenIPv4=Math.max(MIN_IPV4_PREFIX, Math.min(MAX_IPV4_PREFIX, startLen+Math.round((e.clientX-startX)/2))); 
+                updateDisplay(); 
+            };
+            const onTouchDrag = e => { 
+                if(!isDragging)return; e.preventDefault(); 
+                globPrefixLenIPv4=Math.max(MIN_IPV4_PREFIX, Math.min(MAX_IPV4_PREFIX, startLen+Math.round((e.touches[0].clientX-startX)/2))); 
+                updateDisplay(); 
+            };
+            const onEnd = () => { isDragging=false; wrapper.classList.remove('active'); document.removeEventListener('mousemove', onDrag); document.removeEventListener('mouseup', onEnd); };
+            const onTouchEnd = () => { isDragging=false; wrapper.classList.remove('active'); document.removeEventListener('touchmove', onTouchDrag); document.removeEventListener('touchend', onTouchEnd); };
+
+            globStoredIP = parseIPv4('192.0.2.0'); globPrefixLenIPv4 = 24; updateDisplay();
+            handle.addEventListener('mousedown', startDrag); handle.addEventListener('touchstart', startTouch, {passive:false});
+            
+            input.addEventListener('input', () => { globStoredIP = parseIPv4(input.value); window.updateCalculations(); });
+            
+            input.addEventListener('blur', function() { 
+                const c = this.value.replace(/[^0-9.]/g,''); 
+                globStoredIP = c.length ? parseIPv4(c) : 0; 
+                globPrefixLenIPv4 = Math.max(MIN_IPV4_PREFIX, Math.max(getMinValidIpv4(), globPrefixLenIPv4));
+                globIpv4SuffixVal = 0; // Reset active suffix on base prefix address changes
+                applyFormat(); wrapper.classList.remove('editing'); 
+                window.updateCalculations();
+            });
+            input.addEventListener('keydown', e => { if(e.key==='Enter'){e.preventDefault(); input.blur();} });
+            input.addEventListener('focus', () => wrapper.classList.add('editing'));
+        })();
+
+        // === Sharing Ratio Editor ===
+        (function initRatioEditor() {
+            const wrapper = document.querySelector('.ratio-wrapper');
+            const input = document.getElementById('ratioInput');
+            const upBtn = document.getElementById('ratioUp');
+            const downBtn = document.getElementById('ratioDown');
+
+            input.value = 16;
+            window.updateCalculations();
+
+            function getSnappedValue() {
+                let val = parseInt(input.value, 10);
+                if (isNaN(val) || val < 1) return 1;
+                if (val > 65536) return 65536;
+                return Math.pow(2, Math.round(Math.log2(val)));
+            }
+
+            function validate() {
+                input.value = getSnappedValue();
+                window.updateCalculations();
+            }
+
+            upBtn.addEventListener('click', () => {
+                let val = getSnappedValue();
+                let newVal = Math.min(65536, val * 2);
+                const ipv6Prefix = parseInt(document.getElementById('slashNotation1')?.textContent.replace('/', '') || '32');
+                const ipv4Prefix = parseInt(document.getElementById('ipv4Slash2')?.textContent.replace('/', '') || '24');
+                const maxEA = 64 - ipv6Prefix;
+                const newEA = Math.round((32 - ipv4Prefix) + Math.log2(newVal));
+                if (newEA <= maxEA) { input.value = newVal; window.updateCalculations(); }
+            });
+            
+            downBtn.addEventListener('click', () => {
+                let val = getSnappedValue();
+                let newVal = Math.max(1, val / 2);
+                input.value = newVal;
+                window.updateCalculations();
+            });
+
+            input.addEventListener('blur', validate);
+            input.addEventListener('keydown', e => { if(e.key==='Enter') { e.preventDefault(); input.blur(); } });
+            input.addEventListener('focus', () => wrapper.classList.add('editing'));
+            input.addEventListener('input', () => input.value = input.value.replace(/[^0-9]/g, ''));
+        })();
+
+        // === EA-Bits Editor ===
+        (function initEABitsEditor() {
+            const wrapper = document.querySelector('.ea-bits-wrapper');
+            const input = document.getElementById('eaBitsInput');
+
+            input.addEventListener('keydown', e => { if(e.key==='Enter') { e.preventDefault(); input.blur(); } });
+            input.addEventListener('focus', () => wrapper.classList.add('editing'));
+            input.addEventListener('blur', () => {
+                let val = parseInt(input.value, 10);
+                const ipv6Prefix = parseInt(document.getElementById('slashNotation1')?.textContent.replace('/', '') || '32');
+                const maxEABits = 64 - ipv6Prefix;
+                if (isNaN(val) || val < 0) val = 0;
+                if (val > maxEABits) val = maxEABits;
+                input.value = val;
+                window.updateCalculations();
+                wrapper.classList.remove('editing');
+            });
+            input.addEventListener('input', () => input.value = input.value.replace(/[^0-9]/g, ''));
+        })();
+
+        // === PSID Offset Editor ===
+        (function initPSIDEditor() {
+            const wrapper = document.querySelector('.psid-wrapper');
+            const input = document.getElementById('psidInput');
+            const upBtn = document.getElementById('psidUp');
+            const downBtn = document.getElementById('psidDown');
+
+            input.value = 6;
+            window.updateCalculations(); // Initialize state & clamp if needed
+
+            upBtn.addEventListener('click', () => {
+                if (input.value === '') return;
+                let val = parseInt(input.value, 10) || 0;
+                input.value = val + 1;
+                window.updateCalculations();
+            });
+
+            downBtn.addEventListener('click', () => {
+                if (input.value === '') return;
+                let val = parseInt(input.value, 10) || 0;
+                input.value = Math.max(0, val - 1);
+                window.updateCalculations();
+            });
+
+            input.addEventListener('blur', () => window.updateCalculations());
+            input.addEventListener('keydown', e => { if(e.key==='Enter') { e.preventDefault(); input.blur(); } });
+            input.addEventListener('focus', () => wrapper.classList.add('editing'));
+            input.addEventListener('input', () => {
+                input.value = input.value.replace(/[^0-9]/g, '');
+                window.updateCalculations(); // Dynamically clamp while typing
+            });
+        })();
+
+        // === PSID Value Editor ===
+        (function initPSIDValEditor() {
+            const wrapper = document.getElementById('psidValWrapper');
+            const input = document.getElementById('psidValInput');
+            const upBtn = document.getElementById('psidValUp');
+            const downBtn = document.getElementById('psidValDown');
+
+            input.value = 0;
+            window.updateCalculations(); // Initialize state
+
+            upBtn.addEventListener('click', () => {
+                if (input.value === '') return;
+                let val = parseInt(input.value, 10) || 0;
+                input.value = val + 1;
+                window.updateCalculations();
+            });
+
+            downBtn.addEventListener('click', () => {
+                if (input.value === '') return;
+                let val = parseInt(input.value, 10) || 0;
+                input.value = Math.max(0, val - 1);
+                window.updateCalculations();
+            });
+
+            input.addEventListener('blur', () => window.updateCalculations());
+            input.addEventListener('keydown', e => { if(e.key==='Enter') { e.preventDefault(); input.blur(); } });
+            input.addEventListener('focus', () => wrapper.classList.add('editing'));
+            input.addEventListener('input', () => {
+                input.value = input.value.replace(/[^0-9]/g, '');
+                window.updateCalculations(); // Dynamically clamp while typing
+            });
+        })();
+
+        // === MAP IPv6 Address Editor (Enduser Prefix Controller) ===
+        (function initMapIpv6Editor() {
+            const upBtn = document.getElementById('mapIpv6Up');
+            const downBtn = document.getElementById('mapIpv6Down');
+
+            upBtn.addEventListener('click', () => {
+                globIpv4SuffixVal++;
+                window.updateCalculations();
+            });
+
+            downBtn.addEventListener('click', () => {
+                if (globIpv4SuffixVal > 0) {
+                    globIpv4SuffixVal--;
+                }
+                window.updateCalculations();
+            });
+        })();
+    </script>
+</body>
+</html>
