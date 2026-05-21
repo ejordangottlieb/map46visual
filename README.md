@@ -30,7 +30,7 @@ The shared public IPv4 address prefix configured on the Border Relay (BR) and CP
 
 ### Port Allocation Parameters
 
-These parameters govern how the 16-bit TCP/UDP port space is partitioned among subscribers sharing a single public IPv4 address.
+These parameters govern how the 16-bit TCP/UDP port space is partitioned among subscribers sharing a single public IPv4 address.  Note: Many implementations also used these allocations for selected attributes such as the ICMP Identifier and fragment ID to make the subscriber unique.
 
 -   **Sharing Ratio (**$R$**)**: The overcommit ratio representing how many distinct subscribers share a single IPv4 address. To facilitate binary alignment, the sharing ratio must always be a power of 2:
     
